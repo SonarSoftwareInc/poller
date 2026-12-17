@@ -3,7 +3,6 @@
 namespace Poller\Web\Services;
 
 use GuzzleHttp\Client;
-use GuzzleHttp\Psr7;
 use GuzzleHttp\Exception\RequestException;
 use Poller\Web\Exceptions\AuthException;
 use Throwable;
@@ -25,12 +24,18 @@ class Auth
                 'auth' => [
                     $username,
                     $password
-                ]
+                ],
+                // The credentials must only ever go to the instance that was asked for.
+                'allow_redirects' => false,
+                'timeout' => 30,
             ]);
         } catch (RequestException $e) {
             if ($e->hasResponse()) {
                 $json = json_decode($e->getResponse()->getBody()->getContents());
-                throw new AuthException($json->message ?? Psr7\str($e->getResponse()));
+                throw new AuthException(
+                    $json->message
+                    ?? 'Sonar rejected the sign in (HTTP ' . $e->getResponse()->getStatusCode() . ').'
+                );
             }
             throw new AuthException($e->getMessage());
         } catch (Throwable $e) {

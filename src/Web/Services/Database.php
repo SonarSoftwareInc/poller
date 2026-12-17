@@ -71,6 +71,11 @@ SQL;
         return $statement->execute([$value, $key]);
     }
 
+    public function isValidCredentialType(string $type):bool
+    {
+        return isset($this->translations[$type]);
+    }
+
     public function getAllCredentials():array
     {
         $query = <<<SQL

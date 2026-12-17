@@ -17,6 +17,12 @@ for customers; production installs use `setup.sh` on Ubuntu 24.04.
 docker compose -f dev/docker-compose.yml up -d --build
 ```
 
+To test against an instance that is not under `sonar.software`, set the domain it lives under:
+
+```bash
+SONAR_DOMAIN_SUFFIX=example.test docker compose -f dev/docker-compose.yml up -d --build
+```
+
 The web UI is at `http://localhost:8080` (and `https://localhost:8443` with the self-signed certificate).
 
 ```bash

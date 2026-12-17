@@ -37,6 +37,16 @@ run the following command to restart the poller:
 supervisorctl restart sonar_poller
 ```
 
+### Signing in after the poller is configured
+
+Once a Sonar instance has been saved on the `Settings` tab, the poller only accepts sign-ins from users of that
+instance. If the wrong instance name was saved and you can no longer sign in, clear it from the server's command line
+and sign in again:
+
+```bash
+sudo php -r '(new PDO("sqlite:/usr/share/sonar_poller/permanent_config/database"))->exec("DELETE FROM settings WHERE key = \"SONAR_URL\"");'
+```
+
 ## For developers
 ### Running and testing locally
 

@@ -12,7 +12,7 @@
                                 </div>
                                 <input type="text" id="sonarUrl" name="sonarUrl" class="form-control {% if validation_errors.settings.sonarUrl %} is-invalid {% endif %}" placeholder="yourinstance" required value="{{ form_values.settings.sonarUrl }}"><!-- autofocus -->
                                 <div class="input-group-append">
-                                    <div class="input-group-text">.sonar.software</div>
+                                    <div class="input-group-text">.{{ domain_suffix }}</div>
                                 </div>
                             </div>
                             {% if validation_errors.settings.sonarUrl %}

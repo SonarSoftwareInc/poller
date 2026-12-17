@@ -49,7 +49,7 @@ class SnmpClient
                 return escapeshellarg($oid);
             }, $oids));
         } else {
-            $oidString = $oids;
+            $oidString = escapeshellarg((string)$oids);
         }
 
         $cmd = '/usr/bin/snmpget -Cf '

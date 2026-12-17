@@ -2,6 +2,7 @@
 
 namespace Poller\Web;
 
+use Poller\Services\SonarInstance;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
 
@@ -13,6 +14,7 @@ class Loader
     {
         $loader = new FilesystemLoader(__DIR__ . '/Templates');
         $this->twig = new Environment($loader, []);
+        $this->twig->addGlobal('domain_suffix', SonarInstance::domainSuffix());
     }
 
     /**

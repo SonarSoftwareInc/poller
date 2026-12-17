@@ -13,6 +13,7 @@ use Poller\Overrides\CommandLineFormatter;
 use Poller\Pipelines\Fetcher;
 use Poller\Services\Formatter;
 use Poller\Services\Poller;
+use Poller\Services\SonarInstance;
 use Poller\Web\Services\Database;
 use function Amp\Promise\all;
 
@@ -43,9 +44,8 @@ Loop::run(function () {
                 return;
             }
 
-            $fullUrl = 'https://' . $sonarUrl . '.sonar.software';
-
             try {
+                $fullUrl = SonarInstance::url($sonarUrl);
                 $data = $fetcher->fetch($debug);
                 $lastRun = time();
                 $start = time();
