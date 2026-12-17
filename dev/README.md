@@ -1,7 +1,8 @@
 # Local test rig
 
 A Docker Compose setup for running the poller on a development machine and checking a branch end to end.
-It is for development only; production installs use `setup.sh` on Ubuntu 24.04.
+It is a development harness only. It is not a supported way to deploy the poller and is not a Docker image
+for customers; production installs use `setup.sh` on Ubuntu 24.04.
 
 ## What it runs
 

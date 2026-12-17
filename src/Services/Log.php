@@ -21,11 +21,24 @@ class Log
         $dateFormat = "Y-m-d H:i:s";
         $output = "[%datetime%] %level_name%: %message%\n";
         $formatter = new LineFormatter($output, $dateFormat);
-        $stream = new StreamHandler(__DIR__ . '/../../logs/poller.log', Logger::DEBUG);
+        $stream = new StreamHandler(self::path(), Logger::DEBUG);
         $stream->setFormatter($formatter);
         $this->logger->pushHandler($stream);
         $database = new Database();
         $this->logExceptions = (bool)$database->get(Database::LOG_EXCEPTIONS);
+    }
+
+    /**
+     * The log file. SONAR_POLLER_LOG_PATH overrides the default so the test suite does not
+     * write into the log the web UI displays.
+     */
+    public static function path():string
+    {
+        $override = getenv('SONAR_POLLER_LOG_PATH');
+        if ($override !== false && $override !== '') {
+            return $override;
+        }
+        return __DIR__ . '/../../logs/poller.log';
     }
 
     public function getLogger():Logger
