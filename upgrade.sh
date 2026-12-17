@@ -24,7 +24,7 @@ git pull
 
 # Update version and dependencies
 git describe --tags > version
-sudo -u www-data composer install
+sudo -u www-data composer install --no-dev
 
 chown -R www-data:www-data /usr/share/sonar_poller/www
 chown -R www-data:www-data /usr/share/sonar_poller/ssl

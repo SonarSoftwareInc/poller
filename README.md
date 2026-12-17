@@ -38,6 +38,11 @@ supervisorctl restart sonar_poller
 ```
 
 ## For developers
+### Running and testing locally
+
+A Docker-based test rig with a fake SNMP device lives in [`dev/`](dev/README.md). Unit tests run with
+`vendor/bin/phpunit`.
+
 ### Adding new types of devices
 
 Edit `config/devices.json` and add a response value which should be the response to an SNMP get to `1.3.6.1.2.1.1.2.0`. 

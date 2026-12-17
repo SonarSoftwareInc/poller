@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master, legacy]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Lint and unit tests (PHP 8.3)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: sockets, json, gmp, sqlite3, pdo_sqlite, zlib, mbstring
+          tools: composer:v2
+          coverage: none
+      - name: Validate composer.json and composer.lock
+        run: composer validate --no-check-publish
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress
+      - name: Lint PHP
+        run: find src www tests -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: Unit tests
+        run: vendor/bin/phpunit
+
+  audit:
+    name: Dependency advisories
+    runs-on: ubuntu-24.04
+    # Reports only for now: the locked dependencies have known advisories that are
+    # being cleared separately. Remove continue-on-error once the audit is clean.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+      - name: composer audit
+        run: composer audit --locked

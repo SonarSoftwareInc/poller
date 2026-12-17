@@ -59,7 +59,7 @@ systemctl restart nginx
 mkdir /var/www/.composer
 chown www-data:www-data /var/www/.composer
 cd /usr/share/sonar_poller/
-sudo -u www-data composer install
+sudo -u www-data composer install --no-dev
 
 ## Setup log rotation
 cp /usr/share/sonar_poller/config/sonar_poller_logs /etc/logrotate.d/
