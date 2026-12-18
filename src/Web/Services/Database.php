@@ -67,8 +67,13 @@ UPDATE settings SET value = ? WHERE key = ?
 SQL;
         }
 
+        // The value column was created with the type name STRING, which SQLite gives numeric
+        // affinity: text that looks like a number ("007", "1e3") would be stored as that number.
+        // A value bound as a blob is stored exactly as given and is still read back as a string.
         $statement = $this->dbh->prepare($query);
-        return $statement->execute([$value, $key]);
+        $statement->bindValue(1, $value, PDO::PARAM_LOB);
+        $statement->bindValue(2, $key);
+        return $statement->execute();
     }
 
     public function isValidCredentialType(string $type):bool
@@ -119,8 +124,14 @@ UPDATE credentials SET username = ?, password = ?, port = ? WHERE type = ?
 SQL;
         }
 
+        // Bound as blobs for the same reason as in set(): these columns have numeric affinity, so
+        // a username or password such as "00123" would otherwise be stored as the number 123.
         $statement = $this->dbh->prepare($query);
-        return $statement->execute([$username, $password, (int)$port, $type]);
+        $statement->bindValue(1, $username, PDO::PARAM_LOB);
+        $statement->bindValue(2, $password, PDO::PARAM_LOB);
+        $statement->bindValue(3, (int)$port, PDO::PARAM_INT);
+        $statement->bindValue(4, $type);
+        return $statement->execute();
     }
 
     public function deleteCredential(string $type)

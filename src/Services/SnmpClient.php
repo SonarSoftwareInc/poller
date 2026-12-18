@@ -15,21 +15,49 @@ class SnmpClient
         $this->options = $options;
     }
 
+    private const OID_PATTERN = '/\A\.?\d+(?:\.\d+)*\z/';
+
+    /**
+     * Only numeric OIDs are accepted. Quoting protects the shell, but net-snmp would still read
+     * a value starting with a dash as one of its own options.
+     */
+    public static function isValidOid($oid): bool
+    {
+        return is_string($oid) && preg_match(self::OID_PATTERN, $oid) === 1;
+    }
+
+    /**
+     * @throws SnmpException if the host is not a literal IP address
+     */
+    private function host(): string
+    {
+        $host = $this->options['host'] ?? null;
+        if (!is_string($host) || filter_var($host, FILTER_VALIDATE_IP) === false) {
+            throw new SnmpException('The SNMP host is not a valid IP address.');
+        }
+        return escapeshellarg($host);
+    }
+
     public function walk(string $oid):SnmpResponse
     {
+        if (!self::isValidOid($oid)) {
+            throw new SnmpException('Invalid OID.');
+        }
+        $host = $this->host();
+
         //bulkwalk if v2/v3, regular if v1
         if ((int)$this->options['version'] === 1) {
             $cmd = '/usr/bin/snmpwalk '
                 . implode(' ', $this->buildSnmpOptions(5))
                 . ' '
-                . escapeshellarg($this->options['host'])
+                . $host
                 . ' '
                 . escapeshellarg($oid);
         } else {
             $cmd = '/usr/bin/snmpbulkwalk '
                 . implode(' ', $this->buildSnmpOptions())
                 . ' '
-                . escapeshellarg($this->options['host'])
+                . $host
                 . ' '
                 . escapeshellarg($oid);
         }
@@ -44,18 +72,23 @@ class SnmpClient
 
     public function get($oids):SnmpResponse
     {
-        if (is_array($oids)) {
-            $oidString = implode(' ', array_map(function ($oid) {
-                return escapeshellarg($oid);
-            }, $oids));
-        } else {
-            $oidString = escapeshellarg((string)$oids);
+        $host = $this->host();
+        $requested = is_array($oids) ? $oids : [$oids];
+        $valid = array_values(array_filter($requested, [self::class, 'isValidOid']));
+        if (count($valid) !== count($requested)) {
+            (new Log())->error(
+                'Ignoring ' . (count($requested) - count($valid)) . ' invalid OID(s) for ' . $this->options['host']
+            );
         }
+        if (count($valid) === 0) {
+            throw new SnmpException('No valid OIDs to query.');
+        }
+        $oidString = implode(' ', array_map('escapeshellarg', $valid));
 
         $cmd = '/usr/bin/snmpget -Cf '
             . implode(' ', $this->buildSnmpOptions())
             . ' '
-            . escapeshellarg($this->options['host'])
+            . $host
             . ' '
             . $oidString;
 

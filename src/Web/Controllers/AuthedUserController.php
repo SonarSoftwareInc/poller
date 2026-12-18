@@ -97,6 +97,16 @@ class AuthedUserController
             ]
         ];
 
+        // After a rejected save, show what was typed so it can be corrected.
+        if (count($variables['validation_errors']['settings']) > 0) {
+            foreach (['sonarUrl', 'apiKey'] as $field) {
+                if (is_string($_POST[$field] ?? null)) {
+                    $variables['form_values']['settings'][$field] = trim($_POST[$field]);
+                }
+            }
+            $variables['form_values']['settings']['logExceptions'] = !empty($_POST['logExceptions']);
+        }
+
         $variables['table_values']['credentials'] = $database->getAllCredentials();
 
         $handle = popen('tail -250 ' . __DIR__ . '/../../../logs/poller.log', 'r');
