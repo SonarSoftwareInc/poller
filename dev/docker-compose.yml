@@ -1,0 +1,29 @@
+# Local test rig: a poller built the way setup.sh builds it, plus a fake device to poll.
+# See dev/README.md.
+name: sonar-poller-dev
+
+services:
+  poller:
+    build: ./poller
+    volumes:
+      - ..:/usr/share/sonar_poller
+    ports:
+      - "127.0.0.1:8080:80"
+      - "127.0.0.1:8443:443"
+    cap_add:
+      - NET_RAW
+    networks:
+      rig:
+        ipv4_address: 172.28.0.2
+
+  fake-device:
+    build: ./fake-device
+    networks:
+      rig:
+        ipv4_address: 172.28.0.10
+
+networks:
+  rig:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
