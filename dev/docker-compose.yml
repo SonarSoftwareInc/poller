@@ -10,6 +10,10 @@ services:
     ports:
       - "127.0.0.1:8080:80"
       - "127.0.0.1:8443:443"
+    environment:
+      # Domain the Sonar instance lives under. Override to test against a non-production
+      # instance, e.g. SONAR_DOMAIN_SUFFIX=sonar.rocks docker compose -f dev/docker-compose.yml up -d
+      SONAR_DOMAIN_SUFFIX: ${SONAR_DOMAIN_SUFFIX:-sonar.software}
     cap_add:
       - NET_RAW
     networks:

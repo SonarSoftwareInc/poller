@@ -5,6 +5,7 @@ namespace Poller\Pipelines;
 use Exception;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ClientException;
+use Poller\Services\SonarInstance;
 use Poller\Web\Services\Database;
 use RuntimeException;
 use const JSON_PRETTY_PRINT;
@@ -16,8 +17,8 @@ class Fetcher
         $client = new Client();
         $database = new Database();
         $sonarUrl = $database->get(Database::SONAR_URL);
-        $fullUrl = 'https://' . $sonarUrl . '.sonar.software';
         try {
+            $fullUrl = SonarInstance::url((string)$sonarUrl);
             $response = $client->post("$fullUrl/api/poller", [
                 'headers' => [
                     'User-Agent' => "SonarPoller/" . get_version(),

@@ -87,4 +87,42 @@ class PingHostsTest extends TestCase
         $this->assertCount(1, $results);
         $this->assertSame(7, $results[0]->getID());
     }
+
+    public function testCommandQuotesEveryAddress(): void
+    {
+        $task = new PingHosts([], 2, 10);
+        $command = (new ReflectionClass($task))
+            ->getMethod('buildCommand')
+            ->invoke($task, ['10.0.0.1', '2001:db8::1'], ['-q']);
+
+        $this->assertSame(
+            "/usr/local/sbin/fping -C 10 -t 2000 -q '10.0.0.1' '2001:db8::1' 2>&1",
+            $command
+        );
+    }
+
+    public function testInvalidAddressesNeverReachTheCommandLine(): void
+    {
+        $marker = sys_get_temp_dir() . '/poller-injection-' . bin2hex(random_bytes(6));
+        $devices = [
+            $this->deviceWithIp('127.0.0.1; touch ' . $marker, 1),
+            $this->deviceWithIp('$(touch ' . $marker . ')', 2),
+            $this->deviceWithIp('`touch ' . $marker . '`', 3),
+            $this->deviceWithIp('-h', 4),
+        ];
+
+        $task = new PingHosts($devices);
+        $results = $task->run($this->createStub(\Amp\Parallel\Worker\Environment::class));
+
+        $this->assertSame([], $results);
+        $this->assertFileDoesNotExist($marker);
+    }
+
+    private function deviceWithIp(string $ip, int $id): \Poller\Models\Device
+    {
+        $device = $this->createStub(\Poller\Models\Device::class);
+        $device->method('getIp')->willReturn($ip);
+        $device->method('getInventoryItemID')->willReturn($id);
+        return $device;
+    }
 }

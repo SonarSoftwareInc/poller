@@ -13,7 +13,7 @@ class PingHosts implements Task
     private array $devices;
     private int $timeout;
     private int $repeats;
-    private array $ips;
+    private array $ips = [];
 
     /**
      * PingHost constructor.
@@ -43,25 +43,45 @@ class PingHosts implements Task
             '-R', //Use random bytes instead of all zeroes
         ];
 
+        $this->ips = [];
         foreach ($this->devices as $device) {
-            $this->ips[$device->getIp()] = $device->getInventoryItemID();
+            $ip = trim((string)$device->getIp());
+            // The address list is supplied by the Sonar instance and ends up on a command line,
+            // so anything that is not a literal IP address is dropped before it gets there.
+            if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
+                (new Log())->error("Skipping ICMP poll of invalid IP address '" . addslashes($ip) . "'");
+                continue;
+            }
+            $this->ips[$ip] = $device->getInventoryItemID();
         }
 
-        $command = '/usr/local/sbin/fping '
-            . escapeshellcmd("-C {$this->repeats} ")
-            . escapeshellcmd("-t {$this->timeout} ")
-            . implode(' ', $flags)
-            . ' '
-            . implode(' ', array_keys($this->ips))
-            . ' 2>&1';
+        if (count($this->ips) === 0) {
+            return [];
+        }
 
         exec(
-            $command,
+            $this->buildCommand(array_keys($this->ips), $flags),
             $results
         );
 
         $results = $this->formatResults($results);
         return $results;
+    }
+
+    /**
+     * @param string[] $ips
+     * @param string[] $flags
+     * @return string
+     */
+    private function buildCommand(array $ips, array $flags): string
+    {
+        return '/usr/local/sbin/fping '
+            . '-C ' . (int)$this->repeats . ' '
+            . '-t ' . (int)$this->timeout . ' '
+            . implode(' ', $flags)
+            . ' '
+            . implode(' ', array_map('escapeshellarg', array_map('strval', $ips)))
+            . ' 2>&1';
     }
 
     /**

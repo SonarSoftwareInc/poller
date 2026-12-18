@@ -37,6 +37,21 @@ run the following command to restart the poller:
 supervisorctl restart sonar_poller
 ```
 
+### Signing in after the poller is configured
+
+Once a Sonar instance has been saved on the `Settings` tab, the poller only accepts sign-ins from users of that
+instance. If the wrong instance name was saved and you can no longer sign in, set the correct one from the server's
+command line (replace `yourinstance` with the name that comes before `.sonar.software`), then restart the poller and
+sign in again. The command stops with an error, and changes nothing, if the name is not a valid instance name:
+
+```bash
+sudo php -r 'require "/usr/share/sonar_poller/vendor/autoload.php"; $name = "yourinstance"; Poller\Services\SonarInstance::url($name); (new Poller\Web\Services\Database())->set("SONAR_URL", Poller\Services\SonarInstance::normalizeName($name));'
+```
+
+```bash
+sudo supervisorctl restart sonar_poller
+```
+
 ## For developers
 ### Running and testing locally
 

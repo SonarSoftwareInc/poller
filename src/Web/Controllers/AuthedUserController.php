@@ -3,6 +3,7 @@
 namespace Poller\Web\Controllers;
 
 use Poller\Exceptions\ValidationException;
+use Poller\Services\SonarInstance;
 use Poller\Web\Loader;
 use Poller\Web\Services\Database;
 use Symfony\Component\VarDumper\Cloner\Data;
@@ -96,6 +97,16 @@ class AuthedUserController
             ]
         ];
 
+        // After a rejected save, show what was typed so it can be corrected.
+        if (count($variables['validation_errors']['settings']) > 0) {
+            foreach (['sonarUrl', 'apiKey'] as $field) {
+                if (is_string($_POST[$field] ?? null)) {
+                    $variables['form_values']['settings'][$field] = trim($_POST[$field]);
+                }
+            }
+            $variables['form_values']['settings']['logExceptions'] = !empty($_POST['logExceptions']);
+        }
+
         $variables['table_values']['credentials'] = $database->getAllCredentials();
 
         $handle = popen('tail -250 ' . __DIR__ . '/../../../logs/poller.log', 'r');
@@ -164,21 +175,23 @@ class AuthedUserController
         }
 
         $database = new Database();
-        if ($database->getCredential($credentialType) !== null) {
-            $exception = new ValidationException('There is already an existing credential for this type.');
+        if (!$database->isValidCredentialType($credentialType)) {
+            $exception = new ValidationException('That is not a valid credential type.');
             $exception->setField('credentialType');
+            throw $exception;
         }
 
-        if (!is_numeric($port) || (int)$port < 1 || (int)$port > 65535) {
+        if (!ctype_digit($port) || (int)$port < 1 || (int)$port > 65535) {
             $exception = new ValidationException('That is not a valid port.');
             $exception->setField('port');
+            throw $exception;
         }
 
         $database->setCredential(
             $credentialType,
             $username,
             $password,
-            $port
+            (int)$port
         );
     }
 
@@ -187,18 +200,20 @@ class AuthedUserController
         $sonarUrl = trim($_POST['sonarUrl']);
         $apiKey = trim($_POST['apiKey']);
         $logExceptions = (int)$_POST['logExceptions'] ?? 0;
-        $fullUrl = 'https://' . $sonarUrl . '.sonar.software';
-        if (filter_var($fullUrl, FILTER_VALIDATE_URL) === false) {
-            $exception = new ValidationException('Invalid URL');
-            $exception->setField('sonarUrl');
-            throw $exception;
-        }
-
         if (empty($sonarUrl)) {
             $exception = new ValidationException('URL is required.');
             $exception->setField('sonarUrl');
             throw $exception;
         }
+
+        if (!SonarInstance::isValidName($sonarUrl)) {
+            $exception = new ValidationException(
+                'Enter only the instance name. It may only contain letters, numbers and hyphens.'
+            );
+            $exception->setField('sonarUrl');
+            throw $exception;
+        }
+        $sonarUrl = SonarInstance::normalizeName($sonarUrl);
 
         if (empty($apiKey)) {
             $exception = new ValidationException('API key is required.');
