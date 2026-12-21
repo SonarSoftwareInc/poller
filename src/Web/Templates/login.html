@@ -12,6 +12,7 @@
         </div>
     </div>
     <form class="form form-signin text-center" action="/" method="POST">
+        <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
         <div class="row justify-content-center">
             <div class="col-6">
                 <div class="form__body">

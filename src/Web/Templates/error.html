@@ -17,6 +17,10 @@
                     </div>
                     <div class="card-body">
                         <h5 class="card-title">Status Code: {{ code }}</h5>
+                        {% if message %}
+                            <p class="card-text">{{ message }}</p>
+                            <a href="/" class="btn btn-light">Back to the poller</a>
+                        {% endif %}
                     </div>
                 </div>
             </div>

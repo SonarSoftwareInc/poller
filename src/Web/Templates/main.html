@@ -26,7 +26,10 @@
                 </div>
             </div>
             <div class="col-2">
-                <a href="/logout" class="btn btn-light">Log Out</a>
+                <form action="/logout" method="POST">
+                    <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+                    <button type="submit" class="btn btn-light">Log Out</button>
+                </form>
             </div>
         </div>
     </div>

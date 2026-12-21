@@ -6,6 +6,7 @@ use Poller\Exceptions\ValidationException;
 use Poller\Services\SonarInstance;
 use Poller\Web\Loader;
 use Poller\Web\Services\Database;
+use Poller\Web\Services\Session;
 use Symfony\Component\VarDumper\Cloner\Data;
 
 class AuthedUserController
@@ -60,6 +61,10 @@ class AuthedUserController
                     $template = 'main.html';
                     $variables['tabs']['devicecreds'] = 'true';
                     break;
+                case '/logout':
+                    Session::destroy();
+                    header('Location: /');
+                    exit();
                 case '/delete_credential':
                     try {
                         $this->deleteCredential();
@@ -77,10 +82,6 @@ class AuthedUserController
             }
         } else {
             switch ($uri) {
-                case '/logout':
-                    unset($_SESSION['userInfo']);
-                    header('Location:/');
-                    exit();
                 default:
                     $template = 'main.html';
                     $variables['tabs']['home'] = 'true';
