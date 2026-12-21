@@ -32,9 +32,6 @@ jobs:
   audit:
     name: Dependency advisories
     runs-on: ubuntu-24.04
-    # Reports only for now: the locked dependencies have known advisories that are
-    # being cleared separately. Remove continue-on-error once the audit is clean.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
@@ -43,4 +40,8 @@ jobs:
           tools: composer:v2
           coverage: none
       - name: composer audit
-        run: composer audit --locked
+        # Fails on any advisory. Abandoned packages are listed but do not fail the
+        # build: league/booboo (direct), league/uri-parser (via amphp/socket v1) and
+        # pear/math_biginteger (via leth/ip-address). Clearing the last two needs the
+        # amphp v3 upgrade and a replacement for leth/ip-address.
+        run: composer audit --locked --abandoned=report
