@@ -4,17 +4,34 @@ namespace Poller\Tests\Web;
 
 use DOMDocument;
 use DOMXPath;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Poller\Web\Loader;
 use Poller\Web\Services\Session;
 
 /**
  * Every form that posts must carry the CSRF token, or the router rejects it. A new form added
- * without one would fail for users, so this checks every POST form the templates render.
+ * without one would fail for users, so this checks every POST form the templates render, with
+ * the token the Loader takes from a real session (each test runs in its own process for that).
  */
 class FormTokenTest extends TestCase
 {
-    private const TOKEN = 'test-token-0123456789abcdef';
+    private string $savePath;
+
+    protected function setUp(): void
+    {
+        $this->savePath = sys_get_temp_dir() . '/poller-form-test-' . bin2hex(random_bytes(4));
+        mkdir($this->savePath);
+        ini_set('session.save_path', $this->savePath);
+        Session::start(['REQUEST_METHOD' => 'GET'], []);
+    }
+
+    protected function tearDown(): void
+    {
+        session_write_close();
+        array_map('unlink', glob($this->savePath . '/*') ?: []);
+        rmdir($this->savePath);
+    }
 
     private function postForms(string $html): array
     {
@@ -35,11 +52,14 @@ class FormTokenTest extends TestCase
         return $forms;
     }
 
-    public function testEveryPostFormCarriesTheToken(): void
+    #[RunInSeparateProcess]
+    public function testEveryPostFormCarriesTheSessionToken(): void
     {
         $loader = new Loader();
+        $token = $_SESSION['csrf_token'] ?? null;
+        $this->assertIsString($token);
+        $this->assertSame(64, strlen($token));
         $variables = [
-            'csrf_token' => self::TOKEN,
             'version' => 'test',
             'tabs' => ['home' => 'true', 'settings' => 'false', 'devicecreds' => 'false', 'logs' => 'false'],
             'form_values' => ['settings' => []],
@@ -57,14 +77,14 @@ class FormTokenTest extends TestCase
             array_keys($forms)
         );
         foreach ($forms as $action => $tokens) {
-            $this->assertSame([self::TOKEN], $tokens, "form posting to $action must carry the CSRF token once");
+            $this->assertSame([$token], $tokens, "form posting to $action must carry the CSRF token once");
         }
     }
 
+    #[RunInSeparateProcess]
     public function testLogoutIsAFormNotALink(): void
     {
         $html = (new Loader())->load('main.html')->render([
-            'csrf_token' => self::TOKEN,
             'tabs' => ['home' => 'true'],
             'form_values' => ['settings' => []],
             'validation_errors' => ['settings' => [], 'devicecreds' => []],
