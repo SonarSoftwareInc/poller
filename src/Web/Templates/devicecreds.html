@@ -32,6 +32,7 @@
                         <td class="text-monospace">{{credential.username}}</td>
                         <td class="text-right">
                             <form action="/delete_credential" method="POST">
+                                <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
                                 <input type="hidden" name="type" value="{{credential.type}}">
                                 <button type="submit" class="btn btn-danger deleteCredential">
                                     <svg width="1em" height="1em" viewBox="0 0 16 16" class="bi bi-trash" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
@@ -60,6 +61,7 @@
                 </button>
             </div>
             <form class="form" action="/credentials" method="POST">
+                <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
                 <div class="modal-body">
                     <div class="form__body">
                         <div class="form-row">

@@ -2,6 +2,7 @@
     <div class="row">
         <div class="col-12">
             <form class="form form-standard" action="/settings" method="POST">
+                <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
                 <div class="form__body">
                     <div class="form-row">
                         <div class="col-md-8 mb-3">

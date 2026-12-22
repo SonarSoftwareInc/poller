@@ -3,6 +3,7 @@
 namespace Poller\Web;
 
 use Poller\Services\SonarInstance;
+use Poller\Web\Services\Session;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
 
@@ -15,6 +16,8 @@ class Loader
         $loader = new FilesystemLoader(__DIR__ . '/Templates');
         $this->twig = new Environment($loader, []);
         $this->twig->addGlobal('domain_suffix', SonarInstance::domainSuffix());
+        $this->twig->addGlobal('csrf_field', Session::CSRF_FIELD);
+        $this->twig->addGlobal('csrf_token', Session::csrfToken());
     }
 
     /**

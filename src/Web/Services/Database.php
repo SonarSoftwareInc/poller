@@ -27,6 +27,19 @@ class Database
     ];
 
     private PDO $dbh;
+
+    /**
+     * The settings database. SONAR_POLLER_DATABASE_PATH overrides the default so the test suite
+     * does not open the poller's real settings.
+     */
+    public static function path(): string
+    {
+        $override = getenv('SONAR_POLLER_DATABASE_PATH');
+        if ($override !== false && $override !== '') {
+            return $override;
+        }
+        return __DIR__ . '/../../../permanent_config/database';
+    }
     public function __construct()
     {
         $cnf = [
@@ -34,7 +47,7 @@ class Database
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
         ];
-        $this->dbh = new PDO('sqlite:'.  __DIR__ . './../../../permanent_config/database', null, null, $cnf);
+        $this->dbh = new PDO('sqlite:' . self::path(), null, null, $cnf);
         $this->createTablesIfRequired();
     }
 

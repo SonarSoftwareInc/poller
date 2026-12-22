@@ -7,6 +7,7 @@ use Poller\Services\SonarInstance;
 use Poller\Web\Loader;
 use Poller\Web\Services\Auth;
 use Poller\Web\Services\Database;
+use Poller\Web\Services\Session;
 use Throwable;
 
 class LoginController
@@ -67,8 +68,7 @@ class LoginController
 
         try {
             $userInfo = $auth->validateCredentials($url, $username, $password);
-            session_regenerate_id(true);
-            $_SESSION['userInfo'] = $userInfo;
+            Session::signIn($userInfo);
             header("Location: /home");
             exit();
         } catch (Throwable $e) {
