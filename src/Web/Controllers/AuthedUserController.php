@@ -3,6 +3,7 @@
 namespace Poller\Web\Controllers;
 
 use Poller\Exceptions\ValidationException;
+use Poller\Services\Log;
 use Poller\Services\SonarInstance;
 use Poller\Web\Loader;
 use Poller\Web\Services\Database;
@@ -110,7 +111,7 @@ class AuthedUserController
 
         $variables['table_values']['credentials'] = $database->getAllCredentials();
 
-        $handle = popen('tail -250 ' . __DIR__ . '/../../../logs/poller.log', 'r');
+        $handle = popen('tail -250 ' . escapeshellarg(Log::path()), 'r');
         if ($handle) {
             while (($buffer = fgets($handle, 50000)) !== false) {
                 $split = explode(' ', $buffer, 4);

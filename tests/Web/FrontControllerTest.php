@@ -6,19 +6,24 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Drives www/index.php over HTTP with PHP's built-in server, so the router's CSRF check, the
- * session cookie and the logout route are tested as a browser meets them. Sessions are kept in
- * a temporary directory, never the system one.
+ * session cookie, sign-in and the logout route are tested as a browser meets them. Sessions, the
+ * settings database and the log are kept in a temporary directory, never the poller's own, and
+ * sign-in uses Fixtures/auth-stub.php (loaded by Fixtures/router.php) instead of calling Sonar.
  */
 class FrontControllerTest extends TestCase
 {
     private static $server;
     private static string $base;
+    private static string $dir;
     private static string $savePath;
+    private static string $database;
 
     public static function setUpBeforeClass(): void
     {
-        self::$savePath = sys_get_temp_dir() . '/poller-front-test-' . bin2hex(random_bytes(4));
-        mkdir(self::$savePath);
+        self::$dir = sys_get_temp_dir() . '/poller-front-test-' . bin2hex(random_bytes(4));
+        self::$savePath = self::$dir . '/sessions';
+        self::$database = self::$dir . '/database';
+        mkdir(self::$savePath, 0700, true);
 
         $probe = stream_socket_server('tcp://127.0.0.1:0');
         $port = (int)substr(strrchr(stream_socket_get_name($probe, false), ':'), 1);
@@ -26,9 +31,18 @@ class FrontControllerTest extends TestCase
 
         $root = dirname(__DIR__, 2);
         self::$server = proc_open(
-            [PHP_BINARY, '-d', 'session.save_path=' . self::$savePath, '-S', "127.0.0.1:$port", '-t', "$root/www", "$root/www/index.php"],
-            [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
-            $pipes
+            [
+                PHP_BINARY,
+                '-d', 'session.save_path=' . self::$savePath,
+                '-S', "127.0.0.1:$port", '-t', "$root/www", __DIR__ . '/Fixtures/router.php',
+            ],
+            [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', self::$dir . '/server.log', 'w']],
+            $pipes,
+            null,
+            array_merge(getenv(), [
+                'SONAR_POLLER_DATABASE_PATH' => self::$database,
+                'SONAR_POLLER_LOG_PATH' => self::$dir . '/poller.log',
+            ])
         );
         self::$base = "http://127.0.0.1:$port";
 
@@ -51,6 +65,26 @@ class FrontControllerTest extends TestCase
         }
         array_map('unlink', glob(self::$savePath . '/*') ?: []);
         rmdir(self::$savePath);
+        array_map('unlink', glob(self::$dir . '/*') ?: []);
+        rmdir(self::$dir);
+    }
+
+    /** Rows of the server's settings database. */
+    private function query(string $sql): array
+    {
+        return (new \PDO('sqlite:' . self::$database))->query($sql)->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
+    private function cookieId(array $response): ?string
+    {
+        $cookie = $this->header($response, 'Set-Cookie');
+        return $cookie !== null && preg_match('/^PHPSESSID=([^;]+)/', $cookie, $m) ? $m[1] : null;
+    }
+
+    private function pageToken(array $response): string
+    {
+        preg_match('/name="csrf_token" value="([0-9a-f]*)"/', $response['body'], $m);
+        return $m[1] ?? '';
     }
 
     /**
@@ -165,5 +199,97 @@ class FrontControllerTest extends TestCase
         $home = $this->request('GET', '/home', "PHPSESSID=$id");
         $this->assertSame(302, $home['status']);
         $this->assertSame('/', $this->header($home, 'Location'));
+    }
+
+    public function testSignInIssuesANewSessionAndToken(): void
+    {
+        $page = $this->request('GET', '/');
+        $before = $this->cookieId($page);
+        $tokenBefore = $this->pageToken($page);
+        $this->assertNotNull($before);
+        $this->assertSame(64, strlen($tokenBefore));
+
+        $response = $this->request('POST', '/', "PHPSESSID=$before", [
+            'csrf_token' => $tokenBefore,
+            'sonarUrl' => 'example',
+            'inputUsername' => 'tester',
+            'inputPassword' => 'right-password',
+        ]);
+
+        $this->assertSame(302, $response['status'], strip_tags($response['body']));
+        $this->assertSame('/home', $this->header($response, 'Location'));
+        $after = $this->cookieId($response);
+        $this->assertNotNull($after, 'sign-in must send a new session cookie');
+        $this->assertNotSame($before, $after);
+        $this->assertFileDoesNotExist(self::$savePath . "/sess_$before");
+
+        $home = $this->request('GET', '/home', "PHPSESSID=$after");
+        $this->assertSame(200, $home['status']);
+        $tokenAfter = $this->pageToken($home);
+        $this->assertSame(64, strlen($tokenAfter));
+        $this->assertNotSame($tokenBefore, $tokenAfter);
+        // The token from before sign-in no longer works.
+        $this->assertSame(403, $this->request('POST', '/settings', "PHPSESSID=$after", ['csrf_token' => $tokenBefore])['status']);
+        // The old session ID signs nobody in.
+        $this->assertSame(302, $this->request('GET', '/home', "PHPSESSID=$before")['status']);
+    }
+
+    public function testRejectedSignInKeepsTheSession(): void
+    {
+        $page = $this->request('GET', '/');
+        $id = $this->cookieId($page);
+
+        $response = $this->request('POST', '/', "PHPSESSID=$id", [
+            'csrf_token' => $this->pageToken($page),
+            'sonarUrl' => 'example',
+            'inputUsername' => 'tester',
+            'inputPassword' => 'wrong-password',
+        ]);
+
+        $this->assertSame(200, $response['status']);
+        $this->assertStringContainsString('Sonar rejected the sign in', $response['body']);
+        $this->assertSame(302, $this->request('GET', '/home', "PHPSESSID=$id")['status']);
+    }
+
+    public function testSettingsSaveWithTheToken(): void
+    {
+        $token = bin2hex(random_bytes(32));
+        $session = 'PHPSESSID=' . $this->signedInSession($token);
+
+        $response = $this->request('POST', '/settings', $session, [
+            'csrf_token' => $token,
+            'sonarUrl' => 'example',
+            'apiKey' => 'test-api-key',
+            'logExceptions' => '1',
+        ]);
+
+        $this->assertSame(200, $response['status']);
+        $settings = array_column($this->query('SELECT key, value FROM settings'), 'value', 'key');
+        $this->assertSame('example', $settings['SONAR_URL'] ?? null);
+        $this->assertSame('test-api-key', $settings['POLLER_API_KEY'] ?? null);
+    }
+
+    public function testCredentialsAddAndDeleteWithTheToken(): void
+    {
+        $token = bin2hex(random_bytes(32));
+        $session = 'PHPSESSID=' . $this->signedInSession($token);
+
+        $added = $this->request('POST', '/credentials', $session, [
+            'csrf_token' => $token,
+            'credentialType' => 'NETONIX_SSH',
+            'username' => 'admin',
+            'password' => 'device-password',
+            'repeatPassword' => 'device-password',
+            'port' => '22',
+        ]);
+        $this->assertSame(200, $added['status']);
+        $this->assertSame(['NETONIX_SSH'], array_column($this->query('SELECT type FROM credentials'), 'type'));
+
+        $deleted = $this->request('POST', '/delete_credential', $session, [
+            'csrf_token' => $token,
+            'type' => 'NETONIX_SSH',
+        ]);
+        $this->assertSame(200, $deleted['status']);
+        $this->assertSame([], $this->query('SELECT type FROM credentials'));
     }
 }

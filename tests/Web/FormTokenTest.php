@@ -33,6 +33,10 @@ class FormTokenTest extends TestCase
         rmdir($this->savePath);
     }
 
+    /**
+     * Every POST form in the page as [action, token values], one entry per form, so a second
+     * form posting to the same action is checked too.
+     */
     private function postForms(string $html): array
     {
         $dom = new DOMDocument();
@@ -47,7 +51,7 @@ class FormTokenTest extends TestCase
             foreach ($xpath->query('.//input[@type="hidden"][@name="' . Session::CSRF_FIELD . '"]', $form) as $input) {
                 $tokens[] = $input->getAttribute('value');
             }
-            $forms[$form->getAttribute('action')] = $tokens;
+            $forms[] = [$form->getAttribute('action'), $tokens];
         }
         return $forms;
     }
@@ -69,14 +73,16 @@ class FormTokenTest extends TestCase
             'logs' => [],
         ];
 
-        $forms = $this->postForms($loader->load('login.html')->render($variables))
-            + $this->postForms($loader->load('main.html')->render($variables));
+        $forms = array_merge(
+            $this->postForms($loader->load('login.html')->render($variables)),
+            $this->postForms($loader->load('main.html')->render($variables))
+        );
 
         $this->assertEqualsCanonicalizing(
             ['/', '/logout', '/settings', '/credentials', '/delete_credential'],
-            array_keys($forms)
+            array_column($forms, 0)
         );
-        foreach ($forms as $action => $tokens) {
+        foreach ($forms as [$action, $tokens]) {
             $this->assertSame([$token], $tokens, "form posting to $action must carry the CSRF token once");
         }
     }
